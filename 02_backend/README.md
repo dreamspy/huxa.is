@@ -12,6 +12,7 @@ FastAPI application for the HuXa event engine.
 | POST | `/events` | Bearer token | Append a new event |
 | PUT | `/events/{id}` | Bearer token | Soft-delete and re-append (edit) |
 | DELETE | `/events/{id}` | Bearer token | Soft-delete an event |
+| POST | `/events/sleep-screenshot` | Bearer token | Multipart image (JPEG, PNG or WebP, max 10 MB) of the Health app's Sleep screen; returns `{"sleep_score": 88, "sleep_hours": 7.07}`, `null` for a value not in the image (AI, the `mid` query tier model). The image is not stored |
 
 ### Diary
 
@@ -142,5 +143,5 @@ uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 | `HUXA_CATEGORIES_FILE` | Path to categories.json (default: `/var/lib/huxa/categories.json`) |
 | `HUXA_ATTACHMENTS_DIR` | Path to attachments directory (default: `/var/lib/huxa/attachments`) |
 | `HUXA_AUTH_TOKEN` | Bearer token for authentication. Empty disables auth (local dev only): `/health` then reports `auth_required: false` and the app skips the token screen |
-| `OPENAI_API_KEY` | OpenAI API key (required for `/query`, `/diary/{date}/summary`, `/diary/parse-text`, `/transcribe`, `/transcribe/session`) |
+| `OPENAI_API_KEY` | OpenAI API key (required for `/query`, `/diary/{date}/summary`, `/diary/parse-text`, `/events/sleep-screenshot`, `/transcribe`, `/transcribe/session`) |
 | `HUXA_CONFIG` | Path to config.json (optional) |

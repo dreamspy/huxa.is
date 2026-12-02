@@ -72,6 +72,11 @@ class DiaryParseOut(BaseModel):
     answers: dict[str, str]
 
 
+class SleepScreenshotOut(BaseModel):
+    sleep_score: int | None = None
+    sleep_hours: float | None = None
+
+
 class TranscribeOut(BaseModel):
     text: str
 

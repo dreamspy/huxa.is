@@ -1,3 +1,4 @@
+import base64
 import json
 import logging
 import os
@@ -20,6 +21,7 @@ from app.models.event import (
     DiaryParseIn, DiaryParseOut,
     FeedbackIn, FeedbackOut,
     TranscribeOut, TranscribeSessionOut,
+    SleepScreenshotOut,
 )
 
 import uuid
@@ -72,6 +74,9 @@ AUDIO_EXT = {
     "audio/x-m4a": ".m4a",
 }
 MAX_AUDIO_BYTES = 25 * 1024 * 1024  # OpenAI's upload limit
+# /events/sleep-screenshot reads score and time asleep with QUERY_MODELS["mid"]
+SCREENSHOT_MIME = {"image/jpeg", "image/png", "image/webp"}
+MAX_SCREENSHOT_BYTES = 10 * 1024 * 1024
 
 
 if not AUTH_TOKEN:
@@ -430,6 +435,62 @@ def parse_diary_text(body: DiaryParseIn) -> DiaryParseOut:
             answers[k] = ""
 
     return DiaryParseOut(answers=answers)
+
+
+@app.post("/events/sleep-screenshot", dependencies=[Depends(verify_token)])
+async def read_sleep_screenshot(file: UploadFile = File(...)) -> SleepScreenshotOut:
+    """Read sleep score and time asleep off a screenshot of the Health app's Sleep screen.
+    The image is not stored."""
+    if not OPENAI_API_KEY:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="OpenAI API key not configured",
+        )
+
+    mime = (file.content_type or "").split(";")[0].strip().lower()
+    if mime not in SCREENSHOT_MIME:
+        raise HTTPException(status_code=400, detail="Only JPEG, PNG and WebP images are allowed")
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=400, detail="Empty image")
+    if len(data) > MAX_SCREENSHOT_BYTES:
+        raise HTTPException(status_code=400, detail="Image too large (max 10 MB)")
+
+    client = OpenAI(api_key=OPENAI_API_KEY)
+    response = client.chat.completions.create(
+        **QUERY_MODELS["mid"],
+        response_format={"type": "json_object"},
+        messages=[
+            {
+                "role": "system",
+                "content": (
+                    "The image is a screenshot from Apple Health or the Apple Watch Sleep app. "
+                    "Return a JSON object with two keys:\n"
+                    '- "sleep_score": the Sleep Score in points, an integer 0-100\n'
+                    '- "time_asleep": the Time Asleep exactly as shown, as {"hours": int, "minutes": int}\n'
+                    "Use null for a value that is not in the image. Do not guess."
+                ),
+            },
+            {
+                "role": "user",
+                "content": [
+                    {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{base64.b64encode(data).decode()}"}},
+                ],
+            },
+        ],
+    )
+
+    parsed = json.loads(response.choices[0].message.content)
+    out = SleepScreenshotOut()
+    score = parsed.get("sleep_score")
+    if isinstance(score, (int, float)) and 0 <= score <= 100:
+        out.sleep_score = int(score)
+    asleep = parsed.get("time_asleep")
+    if isinstance(asleep, dict):
+        h, m = asleep.get("hours") or 0, asleep.get("minutes") or 0
+        if isinstance(h, (int, float)) and isinstance(m, (int, float)) and 0 < h * 60 + m < 24 * 60:
+            out.sleep_hours = round(h + m / 60, 2)
+    return out
 
 
 @app.get("/diary/{date}", dependencies=[Depends(verify_token)])
