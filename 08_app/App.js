@@ -25,7 +25,7 @@ import Markdown from "./Markdown";
 var DateTimePicker = Platform.OS === "web" ? null : require("@react-native-community/datetimepicker").default;
 
 const API_BASE = process.env.EXPO_PUBLIC_API_BASE || "https://huxa.is";
-const APP_VERSION = "0.5.22";
+const APP_VERSION = "0.5.23";
 
 // On web the token is also kept in a cookie on the parent domain (huxa.is), so a
 // token entered on huxa.is is picked up by the dev-<topic>.huxa.is previews and
@@ -749,6 +749,17 @@ function AppContent() {
     else if (!errMsg) showToastMsg("Nothing heard", "error");
   }
 
+  // Sending while dictating sends what has been heard so far: the take ends there and its live
+  // text is appended to the field's value
+  function withLiveText(value) {
+    var rec = recorderRef.current;
+    if (!rec) return value;
+    var live = liveTextOf(rec);
+    rec.cancelled = true;
+    finishDictation(rec, null);
+    return live ? appendText(value, live) : value;
+  }
+
   // Quick log from the home screen: dictate, then save as an event straight away
   function quickLog(text) {
     var type = enabledCategories.some(function (c) { return c.key === "Event"; }) ? "Event" : (enabledCategories[0] || DEFAULT_CATEGORIES[0]).key;
@@ -1088,7 +1099,9 @@ function AppContent() {
   }, []);
 
   function submitEvent(nextType) {
-    var text = composeText.trim();
+    var full = withLiveText(composeText);
+    if (full !== composeText) setComposeText(full);
+    var text = full.trim();
     var metrics = buildMetrics();
     if (!text && Object.keys(metrics).length === 0) { showToastMsg("Add text or fill in a field", "error"); return; }
     if (needsToken()) { setScreen("token"); return; }
@@ -1212,7 +1225,9 @@ function AppContent() {
   }
 
   function submitQuery() {
-    var q = queryText.trim();
+    var full = withLiveText(queryText);
+    if (full !== queryText) setQueryText(full);
+    var q = full.trim();
     if (!q) return;
     if (needsToken()) { setScreen("token"); return; }
     setQueryLoading(true);
@@ -1814,7 +1829,9 @@ function AppContent() {
             <View style={st.row}>
               <TouchableOpacity style={st.btnBack} onPress={function () { setScreen("diary-bulk-scales"); }}><Text style={st.btnBackText}>Back</Text></TouchableOpacity>
               <TouchableOpacity style={st.btnSubmit} onPress={function () {
-                if (!bulkText.trim()) {
+                var rawText = withLiveText(bulkText);
+                if (rawText !== bulkText) setBulkText(rawText);
+                if (!rawText.trim()) {
                   // No text, go straight to review
                   setScreen("diary-review");
                   return;
@@ -1825,7 +1842,7 @@ function AppContent() {
                 fetch(API_BASE + "/diary/parse-text", {
                   method: "POST",
                   headers: authHeaders(),
-                  body: JSON.stringify({ raw_text: bulkText, questions: questions }),
+                  body: JSON.stringify({ raw_text: rawText, questions: questions }),
                 }).then(function (res) {
                   if (!res.ok) return res.json().catch(function () { return {}; }).then(function (b) { throw new Error(b.detail || "HTTP " + res.status); });
                   return res.json();
@@ -1852,6 +1869,11 @@ function AppContent() {
   if (screen === "diary-step") {
     var q = DIARY_STEPS[diaryStep];
     var isLast = diaryStep === DIARY_STEPS.length - 1;
+    var keepLiveAnswer = function () {
+      var prev = diaryAnswers[q.key] || "";
+      var full = withLiveText(prev);
+      if (full !== prev) setDiaryAnswer(q.key, full);
+    };
     return (
       <SafeAreaView style={st.container}>
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, width: "100%" }}>
@@ -1865,8 +1887,8 @@ function AppContent() {
                 function (t) { setDiaryAnswer(q.key, appendText(diaryAnswers[q.key] || "", t)); })
             }
             <View style={st.row}>
-              <TouchableOpacity style={st.btnBack} onPress={function () { if (diaryStep > 0) setDiaryStep(diaryStep - 1); else setScreen("diary-summary"); }}><Text style={st.btnBackText}>{diaryStep === 0 ? "Back" : "Prev"}</Text></TouchableOpacity>
-              <TouchableOpacity style={st.btnSubmit} onPress={function () { if (isLast) setScreen("diary-review"); else setDiaryStep(diaryStep + 1); }}><Text style={st.btnSubmitText}>{isLast ? "Review" : "Next"}</Text></TouchableOpacity>
+              <TouchableOpacity style={st.btnBack} onPress={function () { keepLiveAnswer(); if (diaryStep > 0) setDiaryStep(diaryStep - 1); else setScreen("diary-summary"); }}><Text style={st.btnBackText}>{diaryStep === 0 ? "Back" : "Prev"}</Text></TouchableOpacity>
+              <TouchableOpacity style={st.btnSubmit} onPress={function () { keepLiveAnswer(); if (isLast) setScreen("diary-review"); else setDiaryStep(diaryStep + 1); }}><Text style={st.btnSubmitText}>{isLast ? "Review" : "Next"}</Text></TouchableOpacity>
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
