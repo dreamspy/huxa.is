@@ -25,7 +25,7 @@ import Markdown from "./Markdown";
 var DateTimePicker = Platform.OS === "web" ? null : require("@react-native-community/datetimepicker").default;
 
 const API_BASE = process.env.EXPO_PUBLIC_API_BASE || "https://huxa.is";
-const APP_VERSION = "0.5.21";
+const APP_VERSION = "0.5.22";
 
 // On web the token is also kept in a cookie on the parent domain (huxa.is), so a
 // token entered on huxa.is is picked up by the dev-<topic>.huxa.is previews and
@@ -445,6 +445,7 @@ function AppContent() {
   var _cat4 = useState(""), newFieldLabel = _cat4[0], setNewFieldLabel = _cat4[1];
   var _cat5 = useState("scale"), newFieldType = _cat5[0], setNewFieldType = _cat5[1];
   var _cm = useState({}), composeMetrics = _cm[0], setComposeMetrics = _cm[1];
+  var _ss = useState(false), readingScreenshot = _ss[0], setReadingScreenshot = _ss[1];
 
   var _cp = useState(DEFAULT_PROFILE), colorProfile = _cp[0], setColorProfile = _cp[1];
 
@@ -945,6 +946,36 @@ function AppContent() {
     if (value === undefined) delete updated[key];
     else updated[key] = value;
     setComposeMetrics(updated);
+  }
+
+  // Sleep score and time asleep read off a Health app screenshot. Time asleep is rounded to
+  // the duration picker's 15-minute steps.
+  function fillFromSleepScreenshot() {
+    ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 }).then(function (result) {
+      if (result.canceled || !result.assets || result.assets.length === 0) return;
+      var asset = result.assets[0];
+      var name = asset.fileName || asset.uri.split("/").pop() || "screenshot.png";
+      var formData = new FormData();
+      setReadingScreenshot(true);
+      var upload = Platform.OS === "web"
+        ? fetch(asset.uri).then(function (r) { return r.blob(); }).then(function (blob) { formData.append("file", blob, name); })
+        : Promise.resolve(formData.append("file", { uri: asset.uri, name: name, type: asset.mimeType || "image/jpeg" }));
+      upload
+        .then(function () { return fetch(API_BASE + "/events/sleep-screenshot", { method: "POST", headers: bearerHeader(), body: formData }); })
+        .then(function (res) {
+          return res.json().then(function (body) { if (!res.ok) throw new Error(body.detail || "HTTP " + res.status); return body; });
+        })
+        .then(function (r) {
+          var filled = {};
+          if (r.sleep_score !== null && r.sleep_score !== undefined) filled.sleep_score = String(r.sleep_score);
+          if (r.sleep_hours) filled.sleep_hours = formatDuration(Math.round(r.sleep_hours * 4) / 4);
+          if (Object.keys(filled).length === 0) { showToastMsg("No sleep score or time found in the image", "error"); return; }
+          setComposeMetrics(function (prev) { return Object.assign({}, prev, filled); });
+          showToastMsg("Filled from screenshot", "success");
+        })
+        .catch(function (err) { showToastMsg(err.message, "error"); })
+        .then(function () { setReadingScreenshot(false); });
+    });
   }
 
   function buildMetrics() {
@@ -1535,6 +1566,11 @@ function AppContent() {
               <TouchableOpacity onPress={function () { setComposeDate(shiftDate(composeDate, 1)); }}><Text style={st.dateArrowRight}>{"\u25B6"}</Text></TouchableOpacity>
               {Platform.OS === "web" ? <WebDateInput colors={C} value={composeDate} mode="time" onChange={function (e, date) { if (date) setComposeDate(date); }} /> : <DateTimePicker value={composeDate} mode="time" display="compact" themeVariant="dark" onChange={function (e, date) { if (date) setComposeDate(date); }} />}
             </View>
+            {composeFields.some(function (f) { return f.key === "sleep_score" || f.key === "sleep_hours"; }) && (
+              <View style={st.row}>
+                <TouchableOpacity style={st.btnBack} disabled={readingScreenshot} onPress={fillFromSleepScreenshot}><Text style={st.btnBackText}>{readingScreenshot ? "Reading screenshot..." : "Fill from Health screenshot"}</Text></TouchableOpacity>
+              </View>
+            )}
             {composeFields.map(renderComposeField)}
             {renderDictateInput({ style: [st.input, st.textArea], placeholder: composeFields.length > 0 ? "Any comments?" : "What happened?", placeholderTextColor: C.muted, value: composeText, onChangeText: setComposeText, multiline: true, numberOfLines: 3 },
               function (t) { setComposeText(function (prev) { return appendText(prev, t); }); })}
