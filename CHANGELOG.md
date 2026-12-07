@@ -2,6 +2,10 @@
 
 All notable changes to HuXa are documented here.
 
+## v0.5.23 — 2026-12-07
+
+- Pressing Submit, Ask, Review, Next or Prev while dictating ends the take and keeps what was heard so far, instead of sending the field without it.
+
 ## v0.5.22 — 2026-12-07
 
 - The Sleep form fills sleep score and time asleep from a screenshot of the Health app's Sleep screen. New `POST /events/sleep-screenshot` reads the two values with the `mid` query model; the image is not stored. Production nginx allows 10 MB uploads under `/events`.
