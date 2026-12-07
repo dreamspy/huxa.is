@@ -2,6 +2,10 @@
 
 All notable changes to HuXa are documented here.
 
+## v0.5.22 — 2026-12-07
+
+- The Sleep form fills sleep score and time asleep from a screenshot of the Health app's Sleep screen. New `POST /events/sleep-screenshot` reads the two values with the `mid` query model; the image is not stored. Production nginx allows 10 MB uploads under `/events`.
+
 ## v0.5.21 — 2026-11-28
 
 - Dictation records from the moment the mic is live, so the first words are not lost. Audio from before the transcription connection opens is held and sent when it opens; stopping before then still transcribes it.
