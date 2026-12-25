@@ -255,6 +255,8 @@ function makeStyles(C) {
     dictateWrap: { width: "100%" },
     quickLogBtn: { flexDirection: "row", justifyContent: "center", gap: 10 },
     quickLogBar: { paddingHorizontal: 12 },
+    quickStopBtn: { flex: 1, minHeight: 120, width: "100%", marginTop: 16, marginBottom: 96, backgroundColor: C.accent, borderRadius: 25, alignItems: "center", justifyContent: "center", gap: 18 },
+    quickStopSquare: { width: 56, height: 56, borderRadius: 12, backgroundColor: C.text },
     dictateMic: { position: "absolute", right: 10, bottom: 22, width: 30, height: 30, alignItems: "center", justifyContent: "center" },
     dictateBar: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
     liveArea: { minHeight: DICTATE_LINES * DICTATE_LINE_H + 28, lineHeight: DICTATE_LINE_H, paddingRight: 14 },
@@ -1332,6 +1334,12 @@ function AppContent() {
             <Text style={st.labelSmall}>{dictation === "transcribing" ? "Finishing" : needsTap ? "Tap anywhere to start" : "Listening"}</Text>
             <Text style={st.summaryText}>{liveText || "..."}</Text>
           </View>
+        )}
+        {dictation && dictation !== "transcribing" && !needsTap && (
+          <TouchableOpacity style={st.quickStopBtn} onPress={function () { stopDictation(false); }}>
+            <View style={st.quickStopSquare} />
+            <Text style={st.btnText}>Stop and save</Text>
+          </TouchableOpacity>
         )}
         {quickLogged && (
           <View style={[st.summaryBox, { marginTop: 16, marginBottom: 0 }]}>

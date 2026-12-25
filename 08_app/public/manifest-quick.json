@@ -1,8 +1,8 @@
 {
   "name": "HuXa Quick log",
   "short_name": "Quick log",
-  "id": "/quick",
-  "start_url": "/quick",
+  "id": "/quick/",
+  "start_url": "/quick/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#1a1a2e",

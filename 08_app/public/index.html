@@ -14,16 +14,6 @@
     <link rel="manifest" href="/manifest.json" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <script>
-      // huxa.is/quick saved to the home screen opens /quick, under its own name
-      if (location.pathname.replace(/\/+$/, "") === "/quick") {
-        document.querySelector('link[rel="manifest"]').href = "/manifest-quick.json";
-        document.querySelector('link[rel="apple-touch-icon"]').href = "/apple-touch-icon-quick.png";
-        document.querySelector('link[rel="icon"]').href = "/icon-quick.svg";
-        document.querySelector('meta[name="apple-mobile-web-app-title"]').content = "Quick log";
-        document.title = "HuXa Quick log";
-      }
-    </script>
     <style id="expo-reset">
       html, body { height: 100%; background-color: #1a1a2e; }
       body { overflow: hidden; }
