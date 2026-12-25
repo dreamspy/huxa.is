@@ -2,6 +2,10 @@
 
 All notable changes to HuXa are documented here.
 
+## v0.5.26 — 2026-12-25
+
+- Dictation shows the first words sooner: the app fetches the transcription session secret before the mic is pressed (on open, after each take and every 90 s while visible), so a take only has to open the socket. A stale or failed secret falls back to fetching on the tap.
+
 ## v0.5.25 — 2026-12-25
 
 - The page (`index.html` and its `/quick` copy) is served with `Cache-Control: no-cache`, so browsers and the home-screen apps check for a new version on every load and a deploy shows up at once.
