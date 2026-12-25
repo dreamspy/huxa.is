@@ -1,6 +1,6 @@
 {
-  "name": "HuXa Quick log",
-  "short_name": "Quick log",
+  "name": "HuXa Quick",
+  "short_name": "HuXa Quick",
   "id": "/quick/",
   "start_url": "/quick/",
   "scope": "/",
@@ -9,12 +9,12 @@
   "theme_color": "#1a1a2e",
   "icons": [
     {
-      "src": "/apple-touch-icon-quick.png",
+      "src": "/apple-touch-icon-huxa-quick.png",
       "sizes": "180x180",
       "type": "image/png"
     },
     {
-      "src": "/icon-quick.svg",
+      "src": "/icon-huxa-quick.svg",
       "sizes": "any",
       "type": "image/svg+xml"
     }

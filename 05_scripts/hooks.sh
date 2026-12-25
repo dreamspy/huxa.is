@@ -28,10 +28,10 @@ build_frontend() {
     # so the quick log link only saves to the home screen as its own app this way.
     (cd 08_app && mkdir -p "$out/quick" && sed \
         -e 's|/manifest.json|/manifest-quick.json|' \
-        -e 's|/apple-touch-icon.png|/apple-touch-icon-quick.png|' \
-        -e 's|/icon.svg|/icon-quick.svg|' \
-        -e 's|apple-mobile-web-app-title" content="HuXa"|apple-mobile-web-app-title" content="Quick log"|' \
-        -e 's|<title>HuXa</title>|<title>HuXa Quick log</title>|' \
+        -e 's|/apple-touch-icon.png|/apple-touch-icon-huxa-quick.png|' \
+        -e 's|/icon.svg|/icon-huxa-quick.svg|' \
+        -e 's|apple-mobile-web-app-title" content="HuXa"|apple-mobile-web-app-title" content="HuXa Quick"|' \
+        -e 's|<title>HuXa</title>|<title>HuXa Quick</title>|' \
         "$out/index.html" > "$out/quick/index.html")
 }
 
