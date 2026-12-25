@@ -86,7 +86,9 @@ The browser then connects straight to `wss://api.openai.com/v1/realtime` with th
 `input_audio_buffer.append` events and receives
 `conversation.item.input_audio_transcription.delta` events while the user speaks. The app starts
 recording as soon as the mic is live, while the secret and the socket are still on their way, and
-sends that audio in one append when the socket opens, so the first words are not lost. Stop sends
+sends that audio in one append when the socket opens, so the first words are not lost. To shorten
+the wait for the first words, the app asks for a secret before the mic is pressed (on open, after
+each take and every 90 s while visible) and uses it if it is under 90 s old. Stop sends
 `input_audio_buffer.commit`; the `...completed` event carries the final text. The audio never
 passes through this server. Measured on the server: deltas arrive word by word about a second
 behind the speech, the final text about half a second after the commit.

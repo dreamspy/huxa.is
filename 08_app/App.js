@@ -56,6 +56,8 @@ const DICTATION_SUPPORTED = Platform.OS === "web" && typeof navigator !== "undef
 // huxa.is/quick starts a quick log as soon as the app opens
 const QUICK_START = DICTATION_SUPPORTED && window.location.pathname.replace(/\/+$/, "") === "/quick";
 const REALTIME_URL ="wss://api.openai.com/v1/realtime";
+// A session secret fetched ahead of a take is used within this time; the backend lets it live 120 s
+const SESSION_FRESH_MS = 90000;
 // The session takes mono 16-bit PCM at 24 kHz. The worklet batches mic samples into blocks so
 // the main thread gets a message every ~40 ms rather than every 128 frames.
 const PCM_RATE = 24000;
@@ -458,6 +460,7 @@ function AppContent() {
   var _dc4 = useState(""), liveText = _dc4[0], setLiveText = _dc4[1]; // transcript so far of the running take
   var _dc5 = useState(false), needsTap = _dc5[0], setNeedsTap = _dc5[1]; // the browser holds the audio back until a tap (take started by the /quick link)
   var recorderRef = useRef(null);
+  var sessionRef = useRef(null); // session secret fetched ahead of the next take: { p, at }
   var quickLogRef = useRef(null);
   var quickStartedRef = useRef(false);
   var liveInputRef = useRef(null);
@@ -534,6 +537,31 @@ function AppContent() {
   // and goes to onText. Cancel drops the take.
   // Capture starts as soon as the mic is live, not when the socket opens: the session secret and
   // the socket take a second or more, and the audio from that time is held and sent on open.
+  function fetchSession() {
+    return fetch(API_BASE + "/transcribe/session", { method: "POST", headers: bearerHeader() }).then(function (res) {
+      if (!res.ok) return res.json().catch(function () { return {}; }).then(function (b) { throw new Error(b.detail || "HTTP " + res.status); });
+      return res.json();
+    });
+  }
+
+  // The secret is fetched before the mic is pressed, so a take only has to open the socket.
+  // Each secret is used for one take; a stale or failed one falls back to fetching on the tap.
+  function warmSession() {
+    if (!DICTATION_SUPPORTED || needsToken() || document.visibilityState !== "visible" || recorderRef.current) return;
+    var warm = sessionRef.current;
+    if (warm && Date.now() - warm.at < SESSION_FRESH_MS) return;
+    var p = fetchSession();
+    p.catch(function () { if (sessionRef.current && sessionRef.current.p === p) sessionRef.current = null; });
+    sessionRef.current = { p: p, at: Date.now() };
+  }
+
+  useEffect(function () {
+    warmSession();
+    var timer = setInterval(warmSession, SESSION_FRESH_MS);
+    document.addEventListener("visibilitychange", warmSession);
+    return function () { clearInterval(timer); document.removeEventListener("visibilitychange", warmSession); };
+  }, [token, authRequired]);
+
   function startDictation(onText) {
     if (recorderRef.current) return;
     // Created inside the tap handler: Safari only lets audio start from a user gesture
@@ -548,10 +576,9 @@ function AppContent() {
     setDictation("opening");
     setLiveText("");
 
-    var sessionP = fetch(API_BASE + "/transcribe/session", { method: "POST", headers: bearerHeader() }).then(function (res) {
-      if (!res.ok) return res.json().catch(function () { return {}; }).then(function (b) { throw new Error(b.detail || "HTTP " + res.status); });
-      return res.json();
-    });
+    var warm = sessionRef.current;
+    sessionRef.current = null;
+    var sessionP = warm && Date.now() - warm.at < SESSION_FRESH_MS ? warm.p.catch(fetchSession) : fetchSession();
     var captureP = navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
       if (rec.done) { stream.getTracks().forEach(function (t) { t.stop(); }); return; } // cancelled while the mic was opening
       rec.stream = stream;
@@ -760,6 +787,7 @@ function AppContent() {
     if (!rec.closed) { rec.closed = true; rec.audioCtx.close(); }
     if (rec.ws) { rec.ws.onclose = null; rec.ws.onmessage = null; if (rec.ws.readyState < 2) rec.ws.close(); }
     if (recorderRef.current === rec) recorderRef.current = null;
+    warmSession();
     setDictationPrompt(null);
     setDictation(null);
     setLiveText("");
