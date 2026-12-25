@@ -25,7 +25,7 @@ import Markdown from "./Markdown";
 var DateTimePicker = Platform.OS === "web" ? null : require("@react-native-community/datetimepicker").default;
 
 const API_BASE = process.env.EXPO_PUBLIC_API_BASE || "https://huxa.is";
-const APP_VERSION = "0.5.23";
+const APP_VERSION = "0.5.24";
 
 // On web the token is also kept in a cookie on the parent domain (huxa.is), so a
 // token entered on huxa.is is picked up by the dev-<topic>.huxa.is previews and
@@ -53,7 +53,9 @@ function writeTokenCookie(t) {
 // Dictation streams the mic to an OpenAI Realtime transcription session (see startDictation).
 // Needs a secure context (https or localhost) for getUserMedia. Not wired up for native yet.
 const DICTATION_SUPPORTED = Platform.OS === "web" && typeof navigator !== "undefined" && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && typeof WebSocket !== "undefined" && !!(window.AudioContext || window.webkitAudioContext);
-const REALTIME_URL = "wss://api.openai.com/v1/realtime";
+// huxa.is/quick starts a quick log as soon as the app opens
+const QUICK_START = DICTATION_SUPPORTED && window.location.pathname.replace(/\/+$/, "") === "/quick";
+const REALTIME_URL ="wss://api.openai.com/v1/realtime";
 // The session takes mono 16-bit PCM at 24 kHz. The worklet batches mic samples into blocks so
 // the main thread gets a message every ~40 ms rather than every 128 frames.
 const PCM_RATE = 24000;
@@ -253,6 +255,8 @@ function makeStyles(C) {
     dictateWrap: { width: "100%" },
     quickLogBtn: { flexDirection: "row", justifyContent: "center", gap: 10 },
     quickLogBar: { paddingHorizontal: 12 },
+    quickStopBtn: { flex: 1, minHeight: 120, width: "100%", marginTop: 16, marginBottom: 96, backgroundColor: C.accent, borderRadius: 25, alignItems: "center", justifyContent: "center", gap: 18 },
+    quickStopSquare: { width: 56, height: 56, borderRadius: 12, backgroundColor: C.text },
     dictateMic: { position: "absolute", right: 10, bottom: 22, width: 30, height: 30, alignItems: "center", justifyContent: "center" },
     dictateBar: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
     liveArea: { minHeight: DICTATE_LINES * DICTATE_LINE_H + 28, lineHeight: DICTATE_LINE_H, paddingRight: 14 },
@@ -452,7 +456,10 @@ function AppContent() {
   var _dc1 = useState(null), dictation = _dc1[0], setDictation = _dc1[1]; // null | "opening" | "recording" | "transcribing"
   var _dc3 = useState(null), dictationPrompt = _dc3[0], setDictationPrompt = _dc3[1]; // seconds left to answer "Still talking?"
   var _dc4 = useState(""), liveText = _dc4[0], setLiveText = _dc4[1]; // transcript so far of the running take
+  var _dc5 = useState(false), needsTap = _dc5[0], setNeedsTap = _dc5[1]; // the browser holds the audio back until a tap (take started by the /quick link)
   var recorderRef = useRef(null);
+  var quickLogRef = useRef(null);
+  var quickStartedRef = useRef(false);
   var liveInputRef = useRef(null);
   var levelCanvasRef = useRef(null);
   var _ql = useState(null), quickLogged = _ql[0], setQuickLogged = _ql[1]; // { event, offline } shown on the home screen after a quick log
@@ -649,6 +656,17 @@ function AppContent() {
       attach(node);
     });
     audioCtx.resume();
+    // A take started without a tap (the /quick link) can be left suspended by the browser
+    rec.tapTimer = setTimeout(function () {
+      if (audioCtx.state !== "suspended") return;
+      rec.onTap = function () {
+        document.removeEventListener("pointerdown", rec.onTap);
+        setNeedsTap(false);
+        if (!rec.closed) audioCtx.resume();
+      };
+      document.addEventListener("pointerdown", rec.onTap);
+      setNeedsTap(true);
+    }, 500);
   }
 
   function segmentFor(rec, itemId) {
@@ -734,6 +752,9 @@ function AppContent() {
     clearTimeout(rec.limit);
     clearInterval(rec.countdown);
     clearTimeout(rec.finalTimer);
+    clearTimeout(rec.tapTimer);
+    if (rec.onTap) document.removeEventListener("pointerdown", rec.onTap);
+    setNeedsTap(false);
     cancelAnimationFrame(rec.raf);
     if (rec.stream) rec.stream.getTracks().forEach(function (t) { t.stop(); });
     if (!rec.closed) { rec.closed = true; rec.audioCtx.close(); }
@@ -777,6 +798,21 @@ function AppContent() {
 
   // Leaving a screen mid-recording drops the take rather than inserting it somewhere else
   useEffect(function () { stopDictation(true); }, [screen]);
+
+  // The /quick link: start a quick log when the app opens, and again each time it comes back
+  // to the front on the home screen (a home screen app is often resumed, not reloaded)
+  quickLogRef.current = quickLog;
+  useEffect(function () {
+    if (!QUICK_START || needsToken()) return;
+    var start = function () {
+      if (document.visibilityState !== "visible" || screen !== "idle" || recorderRef.current) return;
+      setQuickLogged(null);
+      startDictation(function (text) { quickLogRef.current(text); });
+    };
+    if (!quickStartedRef.current) { quickStartedRef.current = true; start(); }
+    document.addEventListener("visibilitychange", start);
+    return function () { document.removeEventListener("visibilitychange", start); };
+  }, [token, authRequired, screen]);
 
   // Keep the newest words in view while the live transcript grows
   useEffect(function () {
@@ -1295,9 +1331,15 @@ function AppContent() {
         </View>
         {dictation && (
           <View style={[st.summaryBox, { marginTop: 16, marginBottom: 0 }]}>
-            <Text style={st.labelSmall}>{dictation === "transcribing" ? "Finishing" : "Listening"}</Text>
+            <Text style={st.labelSmall}>{dictation === "transcribing" ? "Finishing" : needsTap ? "Tap anywhere to start" : "Listening"}</Text>
             <Text style={st.summaryText}>{liveText || "..."}</Text>
           </View>
+        )}
+        {dictation && dictation !== "transcribing" && !needsTap && (
+          <TouchableOpacity style={st.quickStopBtn} onPress={function () { stopDictation(false); }}>
+            <View style={st.quickStopSquare} />
+            <Text style={st.btnText}>Stop and save</Text>
+          </TouchableOpacity>
         )}
         {quickLogged && (
           <View style={[st.summaryBox, { marginTop: 16, marginBottom: 0 }]}>

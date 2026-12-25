@@ -2,6 +2,12 @@
 
 All notable changes to HuXa are documented here.
 
+## v0.5.24 — 2026-12-25
+
+- Opening `huxa.is/quick` starts a quick log without a tap, and again each time the page comes back to the front. If the browser holds the audio back until a tap, the box says "Tap anywhere to start".
+- `/quick` saved to the phone's home screen is its own app, "HuXa Quick", with the HuXa icon and a microphone badge.
+- While a quick log is recording, the space under the live text is one big "Stop and save" button.
+
 ## v0.5.23 — 2026-12-07
 
 - Pressing Submit, Ask, Review, Next or Prev while dictating ends the take and keeps what was heard so far, instead of sending the field without it.
