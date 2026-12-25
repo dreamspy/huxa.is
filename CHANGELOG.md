@@ -2,6 +2,10 @@
 
 All notable changes to HuXa are documented here.
 
+## v0.5.25 — 2026-12-25
+
+- The page (`index.html` and its `/quick` copy) is served with `Cache-Control: no-cache`, so browsers and the home-screen apps check for a new version on every load and a deploy shows up at once.
+
 ## v0.5.24 — 2026-12-25
 
 - Opening `huxa.is/quick` starts a quick log without a tap, and again each time the page comes back to the front. If the browser holds the audio back until a tap, the box says "Tap anywhere to start".
