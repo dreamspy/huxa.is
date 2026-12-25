@@ -1,0 +1,22 @@
+{
+  "name": "HuXa Quick",
+  "short_name": "HuXa Quick",
+  "id": "/quick/",
+  "start_url": "/quick/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#1a1a2e",
+  "theme_color": "#1a1a2e",
+  "icons": [
+    {
+      "src": "/apple-touch-icon-huxa-quick.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-huxa-quick.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
