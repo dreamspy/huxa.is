@@ -186,7 +186,7 @@ Cloudflare provides:
 - **DNS:** `huxa.is` points to the EC2 instance (proxied through Cloudflare)
 - **DDoS protection:** Automatic
 - **TLS:** Full (strict) mode — Cloudflare terminates client TLS, connects to origin over TLS
-- **Caching:** Static assets cached at edge
+- **Caching:** Static assets cached at edge. Nginx sends `index.html` with `Cache-Control: no-cache`, so browsers and the home-screen app fetch it again on every load and pick up a deploy at once; the JS bundle it names is content-hashed.
 
 ### Future: Zero Trust
 
