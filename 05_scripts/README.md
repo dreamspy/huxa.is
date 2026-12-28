@@ -89,7 +89,7 @@ bash setup_shortcuts.sh
 
 ### workflow.conf, hooks.sh
 
-The phone workflow scripts below (`preview.sh`, `deploy.sh`, `remote_control.sh`, the `server_*` scripts, `lib.sh`, `defaults.sh`) and their nginx, systemd and sudo files are rendered from the kit in the `claude-skills` repo (`phone-dev-workflow/templates/init.sh`). `workflow.conf` holds huxa's names and paths, `hooks.sh` the huxa-specific build, bootstrap and preview data steps. Change those two, or the kit, never the rendered copies; `update kit` in the integrator session re-renders. `.kit-version` records the kit commit used.
+The phone workflow scripts below (`preview.sh`, `deploy.sh`, `remote_control.sh`, `prod.sh`, `claude_settings.sh`, the `server_*` scripts, `lib.sh`, `defaults.sh`, `merge_settings.py`) and their nginx, systemd and sudo files are rendered from the kit in the `claude-skills` repo (`phone-dev-workflow/templates/init.sh`). `workflow.conf` holds huxa's names and paths, `hooks.sh` the huxa-specific build, bootstrap and preview data steps. Change those two, or the kit, never the rendered copies; `update kit` in the integrator session re-renders. `.kit-version` records the kit commit used.
 
 ### server_check.sh
 
@@ -125,11 +125,29 @@ cd /opt/huxa-dev/<topic> && /opt/huxa/05_scripts/preview.sh bootstrap   # shares
 /opt/huxa/05_scripts/preview.sh list
 /opt/huxa/05_scripts/preview.sh down <topic>                       # stops the backend, deletes the preview data
 /opt/huxa/05_scripts/preview.sh remove [--force] <topic>           # down, then removes the worktree and its branch
+/opt/huxa/05_scripts/preview.sh clean <dir>                        # deletes a build dir listed in CLEAN_DIRS (none yet)
+```
+
+### prod.sh
+
+Runs on the server as `huxadev`. Looks at production without changing it: `log [since]` prints the `huxa` service log, a day by default, through the `huxa-log` helper and its sudo rule. `query` needs `PROD_DB` in `workflow.conf`, which huxa does not set (there is no database).
+
+```bash
+/opt/huxa/05_scripts/prod.sh log
+/opt/huxa/05_scripts/prod.sh log "3 days ago"
+```
+
+### claude_settings.sh
+
+Run by the user as `huxadev`, not by a session. Merges `claude-user-settings.json` (auto mode and the rules for its safety check) into `~/.claude/settings.json`, because Claude Code ignores both in the repo's `.claude/settings.json`. Other keys in the user file are kept, the previous version is saved as `settings.json.bak`. `--check` only says whether the file is up to date.
+
+```bash
+ssh huxadev@huxa /opt/huxa/05_scripts/claude_settings.sh
 ```
 
 ### server_ship_setup.sh
 
-One-time server setup for deploying from the box: installs `04_infrastructure/sudo/huxa-activate` to `/usr/local/sbin/` and the sudoers rule that lets `huxadev` run it, nothing else, as root. Re-run after changing `huxa-activate`.
+One-time server setup for deploying from the box: installs `04_infrastructure/sudo/huxa-activate` and `huxa-log` to `/usr/local/sbin/` and the sudoers rules that let `huxadev` run them, nothing else, as root. Re-run after changing anything under `04_infrastructure/sudo/`.
 
 ```bash
 ssh huxa 'sudo bash -s' < 05_scripts/server_ship_setup.sh
@@ -146,4 +164,4 @@ cd /opt/huxa && 05_scripts/deploy.sh --pull
 
 ### remote_control.sh
 
-Runs on the server as `huxadev`. Keeps the Claude Code Remote Control server alive inside the `huxa` tmux session: `start` (default) creates the tmux session if needed and launches `claude remote-control` in same-dir spawn mode with the `huxa` name prefix, `restart` and `stop` do what they say, `status` reports both, `enable` also starts it at every boot through the `huxa-remote-control` systemd user unit. From the Mac: `ssh huxadev@huxa /opt/huxa/05_scripts/remote_control.sh restart`.
+Runs on the server as `huxadev`. Keeps the Claude Code Remote Control server alive inside the `huxa` tmux session: `start` (default) creates the tmux session if needed and launches `claude remote-control` in same-dir spawn mode with the `huxa` name prefix, `restart` and `stop` do what they say, `status` reports both and whether the server is connected or waiting for an answer on its screen, `enable` also starts it at every boot through the `huxa-remote-control` systemd user unit. From the Mac: `ssh huxadev@huxa /opt/huxa/05_scripts/remote_control.sh restart`.

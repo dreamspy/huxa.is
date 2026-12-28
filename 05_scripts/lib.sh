@@ -22,7 +22,8 @@ has_backend() { [ "$BACKEND" != none ]; }
 # FRONTEND=server: the backend renders every page (Next.js and the like), so
 # nothing is built into a www dir and nginx proxies all paths to the socket.
 server_rendered() { [ "$FRONTEND" = server ]; }
-preview_url() { echo "https://dev-$1.$DOMAIN"; }
+# preview_url <topic> [domain]: the preview on DOMAIN, or on one of EXTRA_DOMAINS.
+preview_url() { echo "https://dev-$1.${2:-$DOMAIN}"; }
 
 # The topic is the argument, or the first path element under WORKTREES when run
 # from inside a worktree. Lowercase letters, digits and dashes only: it becomes

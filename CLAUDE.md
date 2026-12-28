@@ -84,7 +84,9 @@
 | `04_infrastructure/systemd/huxa-preview@.service` | Preview backend, systemd user unit for `huxadev` |
 | `04_infrastructure/sudo/` | Root half of a deploy and the sudoers rule for `huxadev` |
 | `CHANGELOG.md` | Version history and release notes |
-| `.claude/settings.json` | Claude Code permissions: auto mode, `/opt/huxa-dev` in scope, routine commands allowed, force push still asks, deploy left to auto mode (runs when a ship or deploy was asked for, never from a worktree), production data and sudo denied |
+| `05_scripts/prod.sh` | Read-only look at production from a session: `prod.sh log [since]` shows the service log through the `huxa-log` sudo helper |
+| `.claude/settings.json` | Claude Code permissions: `/opt/huxa-dev` in scope, routine commands allowed, force push, hard reset and sudo still ask, deploy left to auto mode (runs when a ship or deploy was asked for, never from a worktree), production data denied |
+| `05_scripts/claude-user-settings.json`, `05_scripts/claude_settings.sh` | Auto mode and its rules. Claude Code ignores them in a repo's file, so the script merges them into `huxadev`'s `~/.claude/settings.json`; the user runs it, not a session |
 
 ## Worktree
 
@@ -100,11 +102,15 @@ Worktree path is `/opt/huxa-dev/<topic>`, not a sibling of the checkout:
     git -C /opt/huxa worktree add /opt/huxa-dev/<topic> -b <feat|fix>/<topic> main
 Never put `cd` and a git command in the same shell command: Claude Code asks for confirmation on `cd … && git …` in every permission mode. Use `git -C /opt/huxa-dev/<topic> …`, or run `cd` on its own first.
 The user approves commands on a phone, where the prompt shows only the command. Before a command that may ask for approval, write one plain sentence: what it does and why it is needed now. Run one step per command, not a chain: a chain asks when any part of it is not allowed, and its prompt is too long to read on a phone. Change files with the Edit tool, never with `sed -i`, a script or a heredoc in a shell command: those ask, the Edit tool does not.
+Never run `rm -r` yourself: it asks every time. Run the project's test and build commands whole, not their steps one by one; what a script deletes does not ask. To delete build output by hand, from the checkout or the worktree it is in:
+    /opt/huxa/05_scripts/preview.sh clean <dir>
+This project lists none yet: tell the user which folder to add to `CLEAN_DIRS` in `05_scripts/workflow.conf`.
 Bootstrap (run from inside the worktree; shares the main checkout's dependencies):
     /opt/huxa/05_scripts/preview.sh bootstrap
 Dev server: none. Previews are static builds served by nginx. From inside the worktree:
     /opt/huxa/05_scripts/preview.sh up
 prints `https://dev-<topic>.huxa.is`. Run it again after every change the user should see; nothing hot-reloads. The preview backend runs on a copy of the production data taken on the first `up`, with the production secrets, so anything changed there stays out of production. Give the user the URL in the Test it section. The server has no browser: check the preview with curl against the URL, the user looks at it on the phone.
+Production, read-only: `/opt/huxa/05_scripts/prod.sh log [since]` shows the huxa log (a day by default, e.g. `"3 days ago"`). Use these, never `sudo` directly: they run without asking, sudo asks every time.
 Tests, safe beside other sessions: none, there is no test suite. Check the preview on the phone or with curl against the URL.
 Tests, full (integrator only): none
 Do not: write under `/var/lib/huxa`; edit or commit in `/opt/huxa` except in the Ship and Update kit steps; install into the main checkout's shared dependency dirs (give the worktree its own when a dependency changes); run `deploy.sh` from a worktree.
@@ -125,6 +131,7 @@ Update kit. The integrator is told `update kit` to bring this server and project
 2. In `/opt/huxa`, on a clean main: `/home/huxadev/claude-skills/phone-dev-workflow/templates/init.sh /opt/huxa`. Show the user what changed (`git -C /opt/huxa diff --stat`, then the lines that matter) and anything the render printed under "Needs a hand". Commit as "Update the phone workflow kit".
 3. `05_scripts/deploy.sh`. It installs changed nginx sites and the preview unit.
 4. When the render changed anything under `04_infrastructure/sudo/`, tell the user to repeat setup step 5 as the admin: `ssh huxa 'sudo bash /opt/huxa/05_scripts/server_ship_setup.sh'`. The dev user cannot install the root half of a deploy.
+5. Run `/opt/huxa/05_scripts/server_check.sh`. When it says the auto mode settings are missing or out of date, tell the user to run `ssh huxadev@huxa /opt/huxa/05_scripts/claude_settings.sh`: it sets the auto mode rules sessions run under, so a session does not run it itself.
 
 ### On the Mac
 

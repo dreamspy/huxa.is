@@ -11,6 +11,7 @@ REPO=${REPO:-/opt/$PROJECT}
 WORKTREES=${WORKTREES:-${REPO}-dev}
 PREVIEWS=${PREVIEWS:-/var/lib/${PROJECT}-preview}
 PROD_DATA=${PROD_DATA:-}
+PROD_DB=${PROD_DB:-}
 SERVICE=${SERVICE:-}
 SERVICE_USER=${SERVICE_USER:-}
 SCRIPTS_DIR=${SCRIPTS_DIR:-scripts}
@@ -19,6 +20,7 @@ DOCS_DIR=${DOCS_DIR:-docs}
 FRONTEND_DIR=${FRONTEND_DIR:-.}
 DIST_DIR=${DIST_DIR:-dist}
 COMMIT_DIST=${COMMIT_DIST:-}
+CLEAN_DIRS=${CLEAN_DIRS:-}
 FRONTEND=${FRONTEND:-static}
 BACKEND=${BACKEND:-none}
 BACKEND_EXEC=${BACKEND_EXEC:-}
@@ -30,6 +32,9 @@ SECRET_VARS=${SECRET_VARS:-}
 SECRET_SOURCE=${SECRET_SOURCE:-unit}
 SSL_CERT=${SSL_CERT:-/etc/ssl/cloudflare/$DOMAIN.pem}
 SSL_KEY=${SSL_KEY:-/etc/ssl/cloudflare/$DOMAIN.key}
+# More production hosts on the same server, separated by spaces. Each gets its
+# own previews at dev-<topic>.<domain>, with <domain>.pem and .key next to SSL_CERT.
+EXTRA_DOMAINS=${EXTRA_DOMAINS:-}
 RATE_ZONE=${RATE_ZONE:-}
 SPA=${SPA:-}
 # Unset means on; an empty value in the conf turns it off, hence no colon.
@@ -51,8 +56,14 @@ BOOTSTRAP_LINKS=${BOOTSTRAP_LINKS:-}
 
 SECRETS_FILE=/etc/$PROJECT/preview.env
 ACTIVATE=/usr/local/sbin/$PROJECT-activate
+QUERY=/usr/local/sbin/$PROJECT-query
+LOGS=/usr/local/sbin/$PROJECT-log
 UNIT=$PROJECT-preview
 RC_UNIT=$PROJECT-remote-control.service
+
+preview_domains() { echo "$DOMAIN" $EXTRA_DOMAINS; }
+cert_for() { if [ "$1" = "$DOMAIN" ]; then echo "$SSL_CERT"; else echo "$(dirname "$SSL_CERT")/$1.pem"; fi; }
+key_for() { if [ "$1" = "$DOMAIN" ]; then echo "$SSL_KEY"; else echo "$(dirname "$SSL_KEY")/$1.key"; fi; }
 
 # Hooks a project may leave out. hooks.sh is sourced after this file and
 # overrides any of them. Each is documented in templates/README.md.

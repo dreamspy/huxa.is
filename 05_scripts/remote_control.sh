@@ -9,7 +9,7 @@
 #   remote_control.sh boot       what the unit runs: wait for the network, then start
 # Sessions appear in the Claude app under the prefix <PROJECT>. Attach to watch
 # with: tmux attach -t <PROJECT>. No --permission-mode: a flag would override
-# defaultMode in the repo's .claude/settings.json, which is where permissions live.
+# defaultMode in the dev user's ~/.claude/settings.json (claude_settings.sh).
 
 set -euo pipefail
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
@@ -24,6 +24,25 @@ PATTERN='^(node )?[^ ]*claude remote-control'
 
 running() {
     pgrep -u "$(id -u)" -f "$PATTERN" >/dev/null
+}
+
+# A running process is not a connected server: the first start on a machine
+# stops at "Enable Remote Control? (y/n)", and in a folder not trusted yet at a
+# trust question, and waits there, unseen, inside tmux. The trust question was
+# "[y/N]" and is a menu starting on No since Claude Code 2.1.352.
+# What the server's own screen says: connected, waiting or unknown.
+state() {
+    local screen
+    screen=$(tmux capture-pane -p -t "$SESSION" 2>/dev/null | grep -v '^[[:space:]]*$' | tail -12) || true
+    if printf '%s\n' "$screen" | tail -1 | grep -Eiq '[[(]y/n[])][[:space:]]*$'; then
+        echo waiting
+    elif printf '%s\n' "$screen" | grep -Eq '(Connected|Ready) · '; then
+        echo connected
+    elif printf '%s\n' "$screen" | grep -Eq '^[[:space:]]*(❯|›|>)[[:space:]]*([0-9]+[.)][[:space:]]*)?(Yes|No)([^[:alnum:]]|$)|Yes, (I )?trust '; then
+        echo waiting
+    else
+        echo unknown
+    fi
 }
 
 start() {
@@ -91,7 +110,15 @@ case "${1:-start}" in
     boot) boot ;;
     status)
         tmux has-session -t "$SESSION" 2>/dev/null && echo "tmux session $SESSION: up" || echo "tmux session $SESSION: down"
-        running && echo "remote control: running" || echo "remote control: not running"
+        if running; then
+            case "$(state)" in
+                connected) echo "remote control: running, connected" ;;
+                waiting) echo "remote control: running, but WAITING for an answer on its screen. Attach with: tmux attach -t $SESSION, answer, detach with Ctrl-b then d" ;;
+                *) echo "remote control: running, connection not confirmed (look with: tmux attach -t $SESSION)" ;;
+            esac
+        else
+            echo "remote control: not running"
+        fi
         if [ "$(systemctl --user is-enabled "$RC_UNIT" 2>/dev/null || true)" = enabled ]; then
             echo "starts at boot: yes"
         else

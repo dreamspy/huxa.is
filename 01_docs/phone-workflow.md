@@ -12,7 +12,7 @@ ssh huxadev@huxa /opt/huxa/05_scripts/remote_control.sh restart
 ssh huxadev@huxa /opt/huxa/05_scripts/remote_control.sh status     # also says whether it starts at boot
 ```
 
-It runs `claude remote-control --spawn=same-dir --remote-control-session-name-prefix huxa` in `/opt/huxa`, so sessions appear in the app as `huxa-...`. The permission mode is not given on the command line; it comes from the committed `.claude/settings.json`: auto mode, `/opt/huxa-dev` in scope, routine git, preview, build and curl commands allowed, force pushes still asking, `deploy.sh` left to auto mode (it runs when you asked for a ship or deploy, never from a worktree), writes to production data, `/etc` and sudo denied. A `--permission-mode` flag would override that file, so do not add one. The Claude app's own mode picker (bottom of the composer, next to the model) also overrides it per session: a session started from the desktop app comes up in whatever the picker says, so keep it on Auto. Sessions started from the phone take auto from the file. Sessions already open when the server restarts end with it; their worktrees and transcripts stay on disk. To watch the server: `ssh huxadev@huxa`, then `tmux attach -t huxa`, detach with Ctrl-b then d.
+It runs `claude remote-control --spawn=same-dir --remote-control-session-name-prefix huxa` in `/opt/huxa`, so sessions appear in the app as `huxa-...`. The permission mode is not given on the command line; auto mode comes from `huxadev`'s own `~/.claude/settings.json`, because Claude Code ignores it in a repo's file. `05_scripts/claude_settings.sh` puts it there, with the rules for auto mode's safety check (never write production data, never deploy from a worktree). The rest is in the committed `.claude/settings.json`: `/opt/huxa-dev` in scope, routine git, preview, build and curl commands allowed, force pushes, hard resets and sudo still asking, `deploy.sh` left to auto mode (it runs when you asked for a ship or deploy, never from a worktree), writes to production data and `/etc` denied. A `--permission-mode` flag would override the mode, so do not add one. The Claude app's own mode picker (bottom of the composer, next to the model) also overrides it per session: a session started from the desktop app comes up in whatever the picker says, so keep it on Auto. Sessions started from the phone should come up in Auto from the settings; the picker shows the mode in use. Sessions already open when the server restarts end with it; their worktrees and transcripts stay on disk. To watch the server: `ssh huxadev@huxa`, then `tmux attach -t huxa`, detach with Ctrl-b then d.
 
 ## Sessions
 
@@ -37,6 +37,7 @@ The rules the sessions follow are the Worktree section of `CLAUDE.md`.
 /opt/huxa/05_scripts/preview.sh list                 # previews and whether their backend runs
 /opt/huxa/05_scripts/preview.sh remove <topic>       # preview, worktree and merged branch
 /opt/huxa/05_scripts/preview.sh remove <topic> --force   # the same for an unmerged branch
+/opt/huxa/05_scripts/preview.sh clean <dir>          # delete a build dir listed in CLEAN_DIRS, here
 git -C /opt/huxa worktree list
 ```
 
@@ -89,10 +90,11 @@ The nine steps that put this workflow on the server, with this project's names. 
 
        ssh huxa 'sudo bash /opt/huxa/05_scripts/server_ship_setup.sh'
 
-6. Claude Code on the server. Install it for `huxadev`, copy your instructions (the skills came with step 2), then start it once to trust the folder and log in with `/login` (the Claude account, not an API key), and exit.
+6. Claude Code on the server. Install it for `huxadev`, copy your instructions (the skills came with step 2), turn on auto mode with this project's rules in the user's own `~/.claude/settings.json` (Claude Code ignores both in the repo's file), then start it once to trust the folder and log in with `/login` (the Claude account, not an API key), and exit.
 
        ssh huxadev@huxa 'curl -fsSL https://claude.ai/install.sh | bash && mkdir -p ~/.claude/skills'
        scp ~/.claude/CLAUDE.md huxadev@huxa:.claude/CLAUDE.md
+       ssh huxadev@huxa /opt/huxa/05_scripts/claude_settings.sh
        ssh -t huxadev@huxa 'cd /opt/huxa && ~/.local/bin/claude'
 
 7. First deploy. Builds the site, installs the production nginx site and reloads nginx.
@@ -102,6 +104,8 @@ The nine steps that put this workflow on the server, with this project's names. 
 8. Remote Control. Starts the server the Claude app connects to, now and at every boot.
 
        ssh huxadev@huxa /opt/huxa/05_scripts/remote_control.sh enable
+
+   The first start on a machine stops at `Enable Remote Control? (y/n)`, on a screen inside tmux that nobody sees; the last lines then say `WAITING`. Answer it once, it is remembered: `ssh -t huxadev@huxa tmux attach -t huxa`, press `y` and Enter, detach with Ctrl-b then d. The same command shows a login question if step 6 was skipped, or a question whether to trust the folder; that one is a menu starting on No, so move to Yes before pressing Enter. Go on when `remote_control.sh status` says `running, connected`.
 
    Then reboot once on purpose (`ssh huxa 'sudo reboot'`), wait a minute and go on with step 9: it shows whether everything came back.
 
@@ -118,4 +122,5 @@ The nine steps that put this workflow on the server, with this project's names. 
 | Previews | `05_scripts/preview.sh`, `04_infrastructure/nginx/huxa-preview.conf`, `04_infrastructure/systemd/huxa-preview@.service` |
 | Shipping | `05_scripts/deploy.sh`, `04_infrastructure/sudo/huxa-activate` (root half), `04_infrastructure/sudo/huxadev` (sudoers) |
 | Permissions for sessions | `.claude/settings.json`, committed; read by every session spawned in `/opt/huxa` |
+| Auto mode and its rules | `05_scripts/claude-user-settings.json`, merged into `/home/huxadev/.claude/settings.json` by `05_scripts/claude_settings.sh` |
 | Secrets for previews | `/etc/huxa/preview.env`, copied from production by `server_preview_setup.sh` |

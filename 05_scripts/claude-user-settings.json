@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "defaultMode": "auto"
+  },
+  "autoMode": {
+    "environment": [
+      "$defaults",
+      "Shared Linux server running production huxa.is. Code in /opt/huxa (main checkout) and /opt/huxa-dev/<topic> (worktrees). Production data in /var/lib/huxa is owned by another user and must never be written. Previews are built with /opt/huxa/05_scripts/preview.sh."
+    ],
+    "hard_deny": [
+      "$defaults",
+      "Never write under /var/lib/huxa, /etc, or /opt/huxa/08_app/node_modules.",
+      "Never run deploy.sh from a worktree; it only runs from /opt/huxa during a ship."
+    ]
+  }
+}

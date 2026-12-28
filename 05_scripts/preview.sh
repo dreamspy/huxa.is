@@ -5,14 +5,16 @@
 #   preview.sh down <topic>               stop the backend and remove the preview's data
 #   preview.sh remove [--force] <topic>   down, then drop the bootstrap links, the worktree and its branch
 #   preview.sh list                       previews and whether their backend is running
+#   preview.sh clean <dir>                delete a build dir named in CLEAN_DIRS from this checkout or worktree
 # topic defaults to the current directory's name when run inside <WORKTREES>/<topic>.
-# Served at https://dev-<topic>.<DOMAIN> by the <PROJECT>-preview nginx site.
+# Served at https://dev-<topic>.<DOMAIN>, and on each of EXTRA_DOMAINS, by the
+# <PROJECT>-preview nginx site.
 # What is built, seeded and started comes from hooks.sh next to this file.
 
 set -euo pipefail
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
 
-usage() { sed -n '2,9p' "$0" >&2; exit 1; }
+usage() { sed -n '2,10p' "$0" >&2; exit 1; }
 
 cmd="${1:-}"
 shift || true
@@ -50,7 +52,7 @@ case "$cmd" in
             if [ -n "$HEALTH_PATH" ]; then
                 for _ in $(seq 1 20); do
                     if curl -sf --unix-socket "$dir/backend.sock" "http://localhost$HEALTH_PATH" >/dev/null 2>&1; then
-                        echo "$url"
+                        for d in $(preview_domains); do preview_url "$topic" "$d"; done
                         exit 0
                     fi
                     sleep 0.5
@@ -58,7 +60,7 @@ case "$cmd" in
                 die "backend did not come up, see: journalctl --user -u $UNIT@$topic"
             fi
         fi
-        echo "$url"
+        for d in $(preview_domains); do preview_url "$topic" "$d"; done
         ;;
     down)
         topic=$(topic_from_arg "${1:-}")
@@ -131,6 +133,39 @@ case "$cmd" in
             fi
             printf '%-40s %s\n' "$(preview_url "$t")" "$state"
         done
+        ;;
+    clean)
+        # The one recursive delete sessions run unasked, so it takes no path:
+        # only a name the conf lists, under the checkout or worktree it runs in.
+        name="${1:-}"
+        [ -n "$name" ] || die "usage: preview.sh clean <dir>; this project allows: ${CLEAN_DIRS:-nothing, set CLEAN_DIRS in workflow.conf}"
+        case "$PWD/" in
+            "$REPO"/*) root=$REPO ;;
+            "$WORKTREES"/?*) root=${PWD#"$WORKTREES"/}; root="$WORKTREES/${root%%/*}" ;;
+            *) die "run from inside $REPO or $WORKTREES/<topic>" ;;
+        esac
+        listed=
+        read -r -a allowed <<< "$CLEAN_DIRS"
+        for d in ${allowed[@]+"${allowed[@]}"}; do
+            if [ "$d" = "$name" ]; then listed=1; fi
+        done
+        [ -n "$listed" ] || die "$name is not in CLEAN_DIRS (${CLEAN_DIRS:-empty}); add it to workflow.conf and ship that first"
+        case "/$name/" in
+            //*|*/../*|*/./*|*/.git/*) die "CLEAN_DIRS entry must be a plain path inside the checkout: $name" ;;
+        esac
+        if [ "$root" = "$REPO" ] && [ "$name" = "$DIST_DIR" ]; then
+            die "$name in $REPO is what production serves; deploy.sh rebuilds it"
+        fi
+        path="$root/$name"
+        if [ ! -e "$path" ] && [ ! -L "$path" ]; then
+            echo "nothing to clean at $path"
+            exit 0
+        fi
+        [ "$(readlink -f "$path")" = "$(readlink -f "$root")/$name" ] || die "$path is, or sits behind, a symlink; not deleting through it"
+        [ -d "$path" ] || die "$path is not a directory"
+        [ -z "$(git -C "$root" ls-files -- "$name" | head -n 1)" ] || die "$name holds files tracked by git; not build output"
+        rm -rf "${path:?}"
+        echo "removed $path"
         ;;
     *)
         usage

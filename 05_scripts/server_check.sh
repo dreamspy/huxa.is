@@ -30,16 +30,19 @@ grep -q '^## Worktree' "$REPO/CLAUDE.md" 2>/dev/null && ok "CLAUDE.md has a Work
 echo "== previews"
 [ -d "$PREVIEWS" ] && [ -w "$PREVIEWS" ] && ok "preview dir $PREVIEWS writable" || bad "preview dir $PREVIEWS missing or not writable (step 4)"
 [ -L "/etc/nginx/sites-enabled/$PROJECT-preview" ] && ok "nginx site $PROJECT-preview enabled" || bad "nginx site $PROJECT-preview not enabled (step 4)"
-if [ -r "$SSL_CERT" ]; then
-    openssl x509 -in "$SSL_CERT" -noout -ext subjectAltName 2>/dev/null | grep -q "\*\.$DOMAIN" && ok "certificate covers *.$DOMAIN" || bad "certificate $SSL_CERT does not cover *.$DOMAIN (step 3)"
-else
-    [ -e "$SSL_CERT" ] && ok "certificate $SSL_CERT exists (not readable by $DEV_USER, names unchecked)" || bad "certificate $SSL_CERT missing (step 3)"
-fi
-if getent hosts "dev-check.$DOMAIN" >/dev/null 2>&1; then
-    ok "wildcard DNS resolves (dev-check.$DOMAIN)"
-else
-    bad "dev-check.$DOMAIN does not resolve: no wildcard A record *.$DOMAIN -> $SERVER_IP (step 3)"
-fi
+for d in $(preview_domains); do
+    cert=$(cert_for "$d")
+    if [ -r "$cert" ]; then
+        openssl x509 -in "$cert" -noout -ext subjectAltName 2>/dev/null | grep -q "\*\.$d" && ok "certificate covers *.$d" || bad "certificate $cert does not cover *.$d (step 3)"
+    else
+        [ -e "$cert" ] && ok "certificate $cert exists (not readable by $DEV_USER, names unchecked)" || bad "certificate $cert missing (step 3)"
+    fi
+    if getent hosts "dev-check.$d" >/dev/null 2>&1; then
+        ok "wildcard DNS resolves (dev-check.$d)"
+    else
+        bad "dev-check.$d does not resolve: no wildcard A record *.$d -> $SERVER_IP (step 3)"
+    fi
+done
 [ "$(loginctl show-user "$DEV_USER" -p Linger --value 2>/dev/null)" = yes ] && ok "linger on for $DEV_USER" || bad "linger off, nothing of $DEV_USER starts at boot (step 4)"
 if has_backend; then
     [ -f "$HOME/.config/systemd/user/$UNIT@.service" ] && ok "unit $UNIT@.service installed" || bad "unit $UNIT@.service not installed (step 4)"
@@ -51,6 +54,8 @@ fi
 echo "== shipping"
 [ -x "$ACTIVATE" ] && ok "$ACTIVATE installed" || bad "$ACTIVATE missing (step 5)"
 sudo -n -l 2>/dev/null | grep -q "$ACTIVATE" && ok "sudo rule for $ACTIVATE" || bad "no sudo rule for $ACTIVATE (step 5)"
+[ -n "$SERVICE" ] && { sudo -n -l 2>/dev/null | grep -q "$LOGS" && ok "prod.sh log works without asking" || bad "no sudo rule for $LOGS (step 5)"; }
+[ -n "$PROD_DB" ] && { sudo -n -l 2>/dev/null | grep -q "$QUERY" && ok "prod.sh query works without asking" || bad "no sudo rule for $QUERY (step 5)"; }
 [ -L "/etc/nginx/sites-enabled/$PROJECT" ] && ok "nginx site $PROJECT enabled" || bad "nginx site $PROJECT not enabled (step 7, the first deploy installs it)"
 [ -n "$SERVICE" ] && { systemctl is-active --quiet "$SERVICE" && ok "service $SERVICE active" || bad "service $SERVICE not active"; }
 
@@ -59,8 +64,16 @@ command -v "$HOME/.local/bin/claude" >/dev/null 2>&1 && ok "Claude Code $("$HOME
 [ -f "$HOME/.claude/skills/worktree-feature/SKILL.md" ] && ok "worktree-feature skill present" || bad "worktree-feature skill missing in ~/.claude/skills/ (step 6)"
 [ -f "$HOME/.claude/CLAUDE.md" ] && ok "user CLAUDE.md present" || bad "~/.claude/CLAUDE.md missing (step 6)"
 grep -q '"oauthAccount"' "$HOME/.claude.json" 2>/dev/null && ok "logged in" || bad "not logged in: run claude in $REPO, then /login (step 6)"
+"$kit_dir/claude_settings.sh" --check >/dev/null 2>&1 && ok "auto mode and its rules in ~/.claude/settings.json" || bad "auto mode settings missing or out of date in ~/.claude/settings.json: $kit_dir/claude_settings.sh (step 6)"
 [ "$(systemctl --user is-enabled "$RC_UNIT" 2>/dev/null || true)" = enabled ] && ok "remote control starts at boot" || bad "remote control does not start at boot: remote_control.sh enable (step 8)"
-"$kit_dir/remote_control.sh" status 2>/dev/null | sed 's/^/  /'
+# The process alone proves nothing: it can sit at a question, or at a login.
+rc_status=$("$kit_dir/remote_control.sh" status 2>/dev/null)
+case "$rc_status" in
+    *"running, connected"*) ok "remote control connected" ;;
+    *WAITING*) bad "remote control waits for an answer on its screen: tmux attach -t $PROJECT, answer, detach with Ctrl-b then d (step 8)" ;;
+    *) bad "remote control is not connected; look with: tmux attach -t $PROJECT (steps 6 and 8)" ;;
+esac
+printf '%s\n' "$rc_status" | sed 's/^/  /'
 
 if [ -n "$SKILLS_REPO" ]; then
     echo "== skills"

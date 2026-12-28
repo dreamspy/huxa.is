@@ -1,0 +1,6 @@
+#!/bin/sh
+# The production service's log since a time journalctl understands, a day by
+# default. huxadev runs it as root through sudo, by way of
+# 05_scripts/prod.sh. Installed to /usr/local/sbin/huxa-log by server_ship_setup.sh.
+# Rendered by init.sh from workflow.conf.
+exec /usr/bin/journalctl -u huxa --no-pager -q -o short-iso --since "${1:-1 day ago}"

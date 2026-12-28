@@ -11,13 +11,16 @@ need_root
 
 # Checked before anything is installed: a site that names a missing or wrong
 # certificate makes nginx refuse its whole configuration.
-echo "== certificate (must cover $DOMAIN and *.$DOMAIN)"
 cert_help="Do step 3 of the setup (certificate and DNS) in $DOCS_DIR/phone-workflow.md, then run this again."
-[ -f "$SSL_CERT" ] || die "no certificate at $SSL_CERT. $cert_help"
-[ -f "$SSL_KEY" ] || die "no private key at $SSL_KEY. $cert_help"
-openssl x509 -in "$SSL_CERT" -noout -ext subjectAltName | tr ',' '\n' | grep -i dns || true
-openssl x509 -in "$SSL_CERT" -noout -ext subjectAltName | grep -q "\*\.$DOMAIN" \
-    || die "$SSL_CERT does not cover *.$DOMAIN, so no preview name would be trusted. $cert_help"
+for d in $(preview_domains); do
+    cert=$(cert_for "$d") key=$(key_for "$d")
+    echo "== certificate (must cover $d and *.$d)"
+    [ -f "$cert" ] || die "no certificate at $cert. $cert_help"
+    [ -f "$key" ] || die "no private key at $key. $cert_help"
+    openssl x509 -in "$cert" -noout -ext subjectAltName | tr ',' '\n' | grep -i dns || true
+    openssl x509 -in "$cert" -noout -ext subjectAltName | grep -q "\*\.$d" \
+        || die "$cert does not cover *.$d, so no preview name would be trusted. $cert_help"
+done
 
 if [ -n "$CATCH_ALL" ]; then
     echo "== default server on 443"
@@ -77,4 +80,7 @@ fi
 systemctl reload nginx
 
 echo
-echo "done. DNS needs a proxied wildcard A record: *.$DOMAIN -> $SERVER_IP"
+for d in $(preview_domains); do
+    echo "DNS for $d needs a proxied wildcard record: *.$d -> $SERVER_IP"
+done
+echo "done."

@@ -1,6 +1,5 @@
 {
   "permissions": {
-    "defaultMode": "auto",
     "additionalDirectories": [
       "/opt/huxa-dev",
       "/home/huxadev/claude-skills"
@@ -9,6 +8,7 @@
       "Bash(git *)",
       "Bash(/opt/huxa/05_scripts/preview.sh *)",
       "Bash(/opt/huxa/05_scripts/server_check.sh*)",
+      "Bash(/opt/huxa/05_scripts/prod.sh *)",
       "Bash(/home/huxadev/claude-skills/install.sh*)",
       "Bash(/home/huxadev/claude-skills/phone-dev-workflow/templates/init.sh *)",
       "Bash(npm run *)",
@@ -23,26 +23,25 @@
       "Bash(git reset --hard*)",
       "Bash(git clean *)",
       "Bash(git branch -D *)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f*)",
+      "Bash(git -C * push --force*)",
+      "Bash(git -C * push -f*)",
+      "Bash(git -C * push * --force*)",
+      "Bash(git -C * push * -f*)",
+      "Bash(git -C * reset --hard*)",
+      "Bash(git -C * clean -*)",
+      "Bash(git -C * branch -D *)",
+      "Bash(/opt/huxa/05_scripts/claude_settings.sh*)",
       "Bash(/opt/huxa/05_scripts/preview.sh remove --force*)",
-      "Bash(rm -r*)"
+      "Bash(rm -r*)",
+      "Bash(sudo *)"
     ],
     "deny": [
       "Edit(//var/lib/huxa/**)",
       "Edit(//etc/**)",
       "Edit(//opt/huxa/08_app/node_modules/**)",
-      "Bash(sudo *)",
       "Bash(systemctl *)"
-    ]
-  },
-  "autoMode": {
-    "environment": [
-      "$defaults",
-      "Shared Linux server running production huxa.is. Code in /opt/huxa (main checkout) and /opt/huxa-dev/<topic> (worktrees). Production data in /var/lib/huxa is owned by another user and must never be written. Previews are built with /opt/huxa/05_scripts/preview.sh."
-    ],
-    "hard_deny": [
-      "$defaults",
-      "Never write under /var/lib/huxa, /etc, or /opt/huxa/08_app/node_modules.",
-      "Never run deploy.sh from a worktree; it only runs from /opt/huxa during a ship."
     ]
   }
 }
