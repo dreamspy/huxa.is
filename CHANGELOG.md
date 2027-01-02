@@ -2,6 +2,12 @@
 
 All notable changes to HuXa are documented here.
 
+## v0.5.27 — 2027-01-02
+
+- Ask HuXa works again on Mid and High: OpenAI retired the models behind them, which made the backend answer 502. The tiers now use gpt-6-luna (`low`) and gpt-6.1-terra at low and medium reasoning (`mid`, `high`); the benchmark in `02_backend/README.md` is re-run on them. The diary day summary and `import_diary.py` moved to gpt-6-luna as well.
+- Ask HuXa knows today's date, so "yesterday" and "last week" resolve correctly. Weeks run Monday to Sunday, "last week" is the most recent full one, and an answer about a period states the dates it covers.
+- The effort picker's hints show the new timings.
+
 ## v0.5.26 — 2026-12-25
 
 - Dictation shows the first words sooner: the app fetches the transcription session secret before the mic is pressed (on open, after each take and every 90 s while visible), so a take only has to open the socket. A stale or failed secret falls back to fetching on the tap.
