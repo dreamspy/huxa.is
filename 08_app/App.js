@@ -164,9 +164,9 @@ function getColors(profileKey, osScheme) {
 }
 
 var QUERY_EFFORTS = [
-  { key: "low", label: "Low", hint: "About 1s. Summaries and quick lookups. Unreliable for counting." },
-  { key: "mid", label: "Mid", hint: "About 4s. Counting and comparisons, right most of the time." },
-  { key: "high", label: "High", hint: "10-20s. When the answer has to be exact, or for patterns across months." },
+  { key: "low", label: "Low", hint: "About 2s. Summaries and quick lookups. Unreliable for counting." },
+  { key: "mid", label: "Mid", hint: "3-6s. Counting and comparisons." },
+  { key: "high", label: "High", hint: "4-10s. Thinks longer, for patterns across months." },
 ];
 
 // On web the content column is capped at 600px; the gutter grows with the window beyond that.

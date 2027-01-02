@@ -59,16 +59,24 @@ The default list includes a Sleep category with `sleep_score` (number), `sleep_h
 ### Query effort tiers
 
 `POST /query` sends the whole event log and diary to OpenAI. The `effort` field picks the model;
-the mapping lives in `QUERY_MODELS` in `app/main.py`. Measured on the real log (~30K prompt tokens,
-100 runs each of a counting question, 2026-11-02):
+the mapping lives in `QUERY_MODELS` in `app/main.py`. Measured on the real log (~40K prompt tokens,
+2027-01-02), 20 runs each of four questions: two counts, average sleep last week against a week in
+November, and a count plus an average over the whole log. Cost is for an uncached prompt:
 
 | Effort | Model | Use for | Correct | Median | p90 | Cost per ask |
 |---|---|---|---|---|---|---|
-| `low` | gpt-4o-mini | Summaries, quick lookups, finding an entry | ~20% | 1 s | 1 s | $0.005 |
-| `mid` (default) | gpt-5-mini, `reasoning_effort=low` | Counting, comparisons, careful reads of the log | 96% | 3 s | 5 s | $0.008 |
-| `high` | gpt-5-nano, `reasoning_effort=medium` | Exact numbers, patterns across months | 99% | 12 s | 19 s | $0.002 |
+| `low` | gpt-6-luna, `reasoning_effort=low` | Summaries, quick lookups, finding an entry | 70% | 2 s | 4 s | $0.004 |
+| `mid` (default) | gpt-6.1-terra, `reasoning_effort=low` | Counting, comparisons, careful reads of the log | 100% | 3 s | 3 s | $0.041 |
+| `high` | gpt-6.1-terra, `reasoning_effort=medium` | Patterns across months | 100% | 3 s | 4 s | $0.041 |
 
-Non-reasoning models guess at counts; `low` is only useful for summaries and quick lookups.
+`low` got the week comparison right every time but only about half of the plain counts. Without
+reasoning gpt-6-luna takes 1 s and gets nearly everything wrong. An open question with a long answer
+takes longer than these: about 6 s on `mid` and 10 s on `high`. The day's summary in the diary uses
+the `low` model. OpenAI retires models: when a tier starts answering 502 with `NotFoundError`, check
+https://developers.openai.com/api/docs/deprecations.
+
+The prompt carries today's date (UTC) and defines "last week" as the most recent full Monday to
+Sunday week, so relative dates in a question resolve the same way every time.
 The system prompt tells the model that counting questions refer to event entries, not diary
 mentions: free-text diary mentions were the main cause of off-by-one answers, and asking the model
 to count those as well tripled latency without improving accuracy. Re-run the benchmark before

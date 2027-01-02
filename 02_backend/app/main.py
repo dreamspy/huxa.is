@@ -46,12 +46,12 @@ OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
 # /query model per effort tier, see 02_backend/README.md for measured speed and accuracy.
 # Diary quick-entry parsing (/diary/parse-text) always uses the mid tier.
 QUERY_MODELS = {
-    # ~1s, no reasoning. Summaries, "what did I log yesterday", finding an entry. Guesses at counts.
-    "low": {"model": "gpt-4o-mini"},
-    # ~3-5s. Counting, comparisons, anything that needs the whole log read carefully. 96/100 in testing.
-    "mid": {"model": "gpt-5-mini", "reasoning_effort": "low"},
-    # ~10-20s. When the number has to be exact, or for patterns across months. 99/100 in testing.
-    "high": {"model": "gpt-5-nano", "reasoning_effort": "medium"},
+    # ~2s. Summaries, "what did I log yesterday", finding an entry. Miscounts. 56/80 in testing.
+    "low": {"model": "gpt-6-luna", "reasoning_effort": "low"},
+    # ~3-6s. Counting, comparisons, anything that needs the whole log read carefully. 80/80 in testing.
+    "mid": {"model": "gpt-6.1-terra", "reasoning_effort": "low"},
+    # ~4-10s. Same model with more reasoning, for patterns across months. 80/80 in testing.
+    "high": {"model": "gpt-6.1-terra", "reasoning_effort": "medium"},
 }
 
 # /transcribe model. whisper-1 is cheaper but mishears more in mixed Icelandic/English.
@@ -277,6 +277,7 @@ def query_events(q: QueryIn) -> QueryOut:
     if not events_text and not diary_text:
         return QueryOut(answer="No data has been logged yet.")
 
+    today = datetime.now(timezone.utc).strftime("%A %Y-%m-%d")
     client = OpenAI(api_key=OPENAI_API_KEY)
     response = client.chat.completions.create(
         **QUERY_MODELS[q.effort],
@@ -294,6 +295,9 @@ def query_events(q: QueryIn) -> QueryOut:
                     "Events are the structured log: one line is one logged entry. Diary entries are free text. "
                     "When asked how many times something was logged, count event entries only; "
                     "do not count diary mentions as logged entries.\n\n"
+                    "Work out relative dates from today's date, given before the question. Weeks run Monday to Sunday, "
+                    "and \"last week\" is the most recent full week before the current one. When the question names a "
+                    "period, state the dates it covers in the answer.\n\n"
                     "Answer the user's question based on this data. Be concise and helpful.\n\n"
                     "Format the answer in Markdown and match its depth to the question.\n"
                     "- A count, a date or a simple lookup: answer in one or two sentences with the number in **bold** "
@@ -309,7 +313,7 @@ def query_events(q: QueryIn) -> QueryOut:
             },
             {
                 "role": "user",
-                "content": f"Events:\n{events_text}\n\nDiary:\n{diary_text}\n\nQuestion: {q.question}",
+                "content": f"Events:\n{events_text}\n\nDiary:\n{diary_text}\n\nToday is {today}.\n\nQuestion: {q.question}",
             },
         ],
     )
@@ -571,7 +575,7 @@ def get_diary_summary(date: str) -> DiarySummaryOut:
 
     client = OpenAI(api_key=OPENAI_API_KEY)
     response = client.chat.completions.create(
-        model="gpt-4o-mini",
+        **QUERY_MODELS["low"],
         messages=[
             {
                 "role": "system",
