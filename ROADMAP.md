@@ -162,7 +162,7 @@ Not pursued: native recording (`expo-audio`), the Scribe v2 comparison and a cle
 
 - [x] PWA frontend → replaced by Expo (iOS, Android, web)
 - [x] AI query endpoint (OpenAI)
-- [x] Query effort tiers low/mid/high (gpt-4o-mini / gpt-5-mini / gpt-5-nano), selector in app, default mid
+- [x] Query effort tiers low/mid/high (gpt-6-luna / gpt-6.1-terra at low and medium reasoning), selector in app, default mid
 - [x] Structured diary with step-by-step wizard and quick entry
 - [x] History view with editing and deletion
 - [x] Logging UX: date override, submit & log another

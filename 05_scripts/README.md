@@ -37,7 +37,7 @@ Output is JSONL to stdout, so you can pipe it to a file or `jq`.
 
 ### import_diary.py
 
-Batch-import Obsidian diary `.md` files into `diary.jsonl` format. Uses OpenAI (`gpt-4o-mini`) to extract structured fields from free-form markdown.
+Batch-import Obsidian diary `.md` files into `diary.jsonl` format. Uses OpenAI (`gpt-6-luna`) to extract structured fields from free-form markdown.
 
 Requires `OPENAI_API_KEY` in the environment.
 

@@ -25,7 +25,7 @@ import Markdown from "./Markdown";
 var DateTimePicker = Platform.OS === "web" ? null : require("@react-native-community/datetimepicker").default;
 
 const API_BASE = process.env.EXPO_PUBLIC_API_BASE || "https://huxa.is";
-const APP_VERSION = "0.5.26";
+const APP_VERSION = "0.5.27";
 
 // On web the token is also kept in a cookie on the parent domain (huxa.is), so a
 // token entered on huxa.is is picked up by the dev-<topic>.huxa.is previews and
@@ -164,9 +164,9 @@ function getColors(profileKey, osScheme) {
 }
 
 var QUERY_EFFORTS = [
-  { key: "low", label: "Low", hint: "About 1s. Summaries and quick lookups. Unreliable for counting." },
-  { key: "mid", label: "Mid", hint: "About 4s. Counting and comparisons, right most of the time." },
-  { key: "high", label: "High", hint: "10-20s. When the answer has to be exact, or for patterns across months." },
+  { key: "low", label: "Low", hint: "About 2s. Summaries and quick lookups. Unreliable for counting." },
+  { key: "mid", label: "Mid", hint: "3-6s. Counting and comparisons." },
+  { key: "high", label: "High", hint: "4-10s. Thinks longer, for patterns across months." },
 ];
 
 // On web the content column is capped at 600px; the gutter grows with the window beyond that.

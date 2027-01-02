@@ -33,7 +33,8 @@ def import_file(client: OpenAI, md_path: Path) -> dict | None:
         return None
 
     response = client.chat.completions.create(
-        model="gpt-4o-mini",
+        model="gpt-6-luna",
+        reasoning_effort="low",
         messages=[
             {"role": "system", "content": EXTRACTION_PROMPT},
             {"role": "user", "content": f"Filename: {md_path.name}\n\n{content}"},
